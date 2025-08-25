@@ -2,35 +2,32 @@ import React, { useState } from 'react';
 import Transak from '@transak/transak-sdk';
 import WalletConnector from './components/WalletConnector';
 import './App.css';
+import { isMobile, isDesktop, isTablet, browserName } from 'react-device-detect';
 
-// --- IMPORTANT ---
 // This is your public Transak Staging (Test) API Key.
-const TRANSAK_API_KEY = "2976d312-19d8-4dd2-b7b4-ff29cdcaa745";
+const TRANSAK_API_KEY = "0fedc8c1-38db-455e-8792-8e8174bead31";
 
 function App() {
   const [walletAddress, setWalletAddress] = useState(null);
   const [status, setStatus] = useState('');
   const [isWalletConnected, setIsWalletConnected] = useState(false);
-  const [isWrongNetwork, setIsWrongNetwork] = useState(false);
   
   const [fiatCurrency, setFiatCurrency] = useState('GBP');
   const [cryptoCurrency, setCryptoCurrency] = useState('USDC');
   const [network, setNetwork] = useState('polygon');
 
-  const handleWalletConnect = (address, wrongNetwork) => {
+  const handleWalletConnect = (address) => {
     setWalletAddress(address);
     setIsWalletConnected(!!address);
-    setIsWrongNetwork(wrongNetwork);
   };
 
-  // This function remains for the BUY button with all your custom settings
-  const launchBuy = () => {
-    setStatus(`Initializing On-Ramp...`);
+  const launchTransak = (mode) => {
+    setStatus(`Initializing ${mode === 'BUY' ? 'On-Ramp' : 'Off-Ramp'}...`);
     
     const transak = new Transak({
       apiKey: TRANSAK_API_KEY,
-      environment: 'PRODUCTION',
-      productsAvailed: 'BUY',
+      environment: 'STAGING',
+      productsAvailed: mode,
       fiatCurrency: fiatCurrency,
       cryptoCurrencyCode: cryptoCurrency,
       network: network,
@@ -47,33 +44,17 @@ function App() {
     transak.on(transak.EVENTS.TRANSAK_WIDGET_CLOSE, () => setStatus('Widget closed.'));
     transak.on(transak.EVENTS.TRANSAK_ORDER_CREATED, () => setStatus(`Order created. Processing...`));
     transak.on(transak.EVENTS.TRANSAK_ORDER_SUCCESSFUL, () => {
-      setStatus(`Success! Your BUY order is complete.`);
+      setStatus(`Success! Your ${mode} order is complete.`);
       setTimeout(() => transak.close(), 5000);
     });
     transak.on(transak.EVENTS.TRANSAK_ORDER_FAILED, () => setStatus('Transaction failed. Please try again.'));
   };
 
-  // **NEW**: A separate function for the SELL button with a minimal configuration for debugging.
-  const launchSell = () => {
-    setStatus(`Initializing Off-Ramp...`);
-    
-    const transak = new Transak({
-      apiKey: TRANSAK_API_KEY,
-      environment: 'PRODUCTION',
-      // We are only setting the most essential parameters to test the SELL functionality.
-      productsAvailed: 'SELL',
-      walletAddress: walletAddress, 
-    });
-
-    transak.init();
-
-    transak.on(transak.EVENTS.TRANSAK_WIDGET_CLOSE, () => setStatus('Widget closed.'));
-    transak.on(transak.EVENTS.TRANSAK_ORDER_CREATED, () => setStatus(`Order created. Processing...`));
-    transak.on(transak.EVENTS.TRANSAK_ORDER_SUCCESSFUL, () => {
-      setStatus(`Success! Your SELL order is complete.`);
-      setTimeout(() => transak.close(), 5000);
-    });
-    transak.on(transak.EVENTS.TRANSAK_ORDER_FAILED, () => setStatus('Transaction failed. Please try again.'));
+  const getDeviceType = () => {
+    if (isMobile) return 'Mobile';
+    if (isTablet) return 'Tablet';
+    if (isDesktop) return 'Desktop';
+    return 'Unknown';
   };
 
   return (
@@ -82,13 +63,16 @@ function App() {
         <header className="App-header">
           <h1>TimaxPay Merch Gateway</h1>
           <p className="subtitle">Buy & Sell Crypto on your favorite network</p>
+          <div className="device-info">
+            Detected Device: {getDeviceType()} ({browserName})
+          </div>
         </header>
         <main className="App-main">
           <div className="step-card">
             <WalletConnector onConnect={handleWalletConnect} />
           </div>
 
-          {isWalletConnected && !isWrongNetwork && (
+          {isWalletConnected && (
             <div className="step-card actions-container">
               
               <div className="selection-grid">
@@ -122,8 +106,8 @@ function App() {
               </div>
 
               <div className="button-container">
-                <button onClick={launchBuy} className="launch-button buy">Buy {cryptoCurrency} with {fiatCurrency}</button>
-                <button onClick={launchSell} className="launch-button sell">Sell {cryptoCurrency} for {fiatCurrency}</button>
+                <button onClick={() => launchTransak('BUY')} className="launch-button buy">Buy {cryptoCurrency} with {fiatCurrency}</button>
+                <button onClick={() => launchTransak('SELL')} className="launch-button sell">Sell {cryptoCurrency} for {fiatCurrency}</button>
               </div>
             </div>
           )}

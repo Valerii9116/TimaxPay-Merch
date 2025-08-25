@@ -14,7 +14,7 @@ function TransactionUI({ apiKey, walletAddress, setStatus }) {
     
     const transak = new Transak({
       apiKey: apiKey,
-      environment: 'PRODUCTION',
+      environment: 'STAGING',
       productsAvailed: mode,
       fiatCurrency: fiatCurrency,
       cryptoCurrencyCode: 'USDC',
